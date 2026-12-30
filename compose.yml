@@ -5,17 +5,43 @@ x-labels: &labels
   slipway.instance: ${SLIPWAY_INSTANCE:-slipway}
 
 services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    labels: {<<: *labels, slipway.role: db}
+    environment:
+      POSTGRES_USER: slipway
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run the setup command in the README first}
+    volumes: [db:/var/lib/postgresql/data]
+    networks: [core]
+    healthcheck:
+      test: pg_isready -U slipway
+      interval: 2s
+      retries: 30
+
   worker:
     build: {context: ., target: worker, labels: *labels}
     image: ${SLIPWAY_INSTANCE:-slipway}-worker
+    restart: unless-stopped
     labels: {<<: *labels, slipway.role: worker}
+    deploy: {replicas: 2}
+    depends_on:
+      db: {condition: service_healthy}
     environment:
+      DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
       SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE:-slipway}
       SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS:-file:///repos/hello.git}
+      SLIPWAY_APP_EGRESS: ${SLIPWAY_APP_EGRESS:-0}
+      SLIPWAY_LEASE_SECONDS: ${SLIPWAY_LEASE_SECONDS:-15}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - repos:/repos
+    networks: [core, outbound]
+
+networks:
+  core: {internal: true, labels: *labels}   # the database; no route in or out
+  outbound: {labels: *labels}               # lets the worker fetch repos
 
 volumes:
-  repos:
-    labels: *labels
+  db: {labels: *labels}
+  repos: {labels: *labels}

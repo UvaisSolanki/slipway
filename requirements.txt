@@ -4,3 +4,4 @@ httpx
 psycopg[binary,pool]
 pynacl
 pytest
+pytest-xdist

@@ -17,6 +17,8 @@ cffi==2.1.1
     # via pynacl
 click==8.5.1
     # via uvicorn
+execnet==2.1.2
+    # via pytest-xdist
 fastapi==0.170.7
     # via -r requirements.txt
 h11==0.16.0
@@ -38,7 +40,9 @@ opentelemetry-api==1.46.2
 packaging==26.4
     # via pytest
 pluggy==1.7.0
-    # via pytest
+    # via
+    #   pytest
+    #   pytest-xdist
 psycopg==3.3.11
     # via -r requirements.txt
 psycopg-binary==3.3.11
@@ -56,6 +60,10 @@ pygments==2.21.1
 pynacl==1.6.2
     # via -r requirements.txt
 pytest==9.2.0
+    # via
+    #   -r requirements.txt
+    #   pytest-xdist
+pytest-xdist==3.9.0
     # via -r requirements.txt
 starlette==1.11.2
     # via fastapi

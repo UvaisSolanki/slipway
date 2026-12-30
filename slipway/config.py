@@ -22,3 +22,8 @@ def normalise_repo(url: str) -> str:
 def repo_allowed(url: str) -> bool:
     """Exact match only. Prefix or wildcard matching is how allowlists leak."""
     return normalise_repo(url) in {normalise_repo(r) for r in ALLOWED_REPOS}
+
+# Queue. A worker renews its lease while it works; when the lease runs out, the job is up for grabs.
+LEASE_SECONDS = float(os.environ.get("SLIPWAY_LEASE_SECONDS", "15"))
+MAX_ATTEMPTS = 3
+LOG_LIMIT_BYTES = int(os.environ.get("SLIPWAY_LOG_LIMIT_BYTES", str(1024 * 1024)))

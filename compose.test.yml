@@ -1,0 +1,21 @@
+# A second, separate instance for the tests. Use it through ./test.sh
+services:
+  worker:
+    volumes: [./slipway:/srv/slipway:ro]
+
+  tests:
+    profiles: [tests]
+    build: {context: ., target: worker}
+    image: ${SLIPWAY_INSTANCE}-worker
+    depends_on: [db]
+    labels: {slipway.managed: "true", slipway.instance: "${SLIPWAY_INSTANCE}", slipway.role: tests}
+    environment:
+      DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
+      SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE}
+      SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - repos:/repos
+      - ./slipway:/srv/slipway:ro
+      - ./tests:/srv/tests:ro
+    networks: [core]
