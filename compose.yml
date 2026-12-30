@@ -33,6 +33,31 @@ services:
       - caddy-admin:/run/caddy
     networks: [edge]
 
+  # No Docker socket, no Caddy socket, no private key. It can only write to the database.
+  api:
+    build: {context: ., target: api, labels: *labels}
+    image: ${SLIPWAY_INSTANCE:-slipway}-api
+    restart: unless-stopped
+    labels: {<<: *labels, slipway.role: api}
+    depends_on:
+      db: {condition: service_healthy}
+    environment:
+      DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
+      SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS:-file:///repos/hello.git}
+      SLIPWAY_ADMIN_PASSWORD_HASH: ${SLIPWAY_ADMIN_PASSWORD_HASH:?}
+      SLIPWAY_WEBHOOK_SECRET: ${SLIPWAY_WEBHOOK_SECRET:?}
+      SLIPWAY_SEAL_PUBLIC_KEY: ${SLIPWAY_SEAL_PUBLIC_KEY:?}
+      SLIPWAY_SECURE_COOKIE: ${SLIPWAY_SECURE_COOKIE:-0}
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    networks: [core, edge]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=3)"]
+      interval: 3s
+      retries: 20
+
   worker:
     build: {context: ., target: worker, labels: *labels}
     image: ${SLIPWAY_INSTANCE:-slipway}-worker
@@ -46,10 +71,12 @@ services:
       DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
       SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE:-slipway}
       SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS:-file:///repos/hello.git}
+      SLIPWAY_SEAL_PRIVATE_KEY: ${SLIPWAY_SEAL_PRIVATE_KEY:?}
       SLIPWAY_APP_EGRESS: ${SLIPWAY_APP_EGRESS:-0}
       SLIPWAY_LEASE_SECONDS: ${SLIPWAY_LEASE_SECONDS:-15}
       SLIPWAY_HEALTH_TIMEOUT: ${SLIPWAY_HEALTH_TIMEOUT:-60}
       SLIPWAY_RECONCILE_SECONDS: ${SLIPWAY_RECONCILE_SECONDS:-10}
+      SLIPWAY_LOG_LIMIT_BYTES: ${SLIPWAY_LOG_LIMIT_BYTES:-1048576}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - repos:/repos

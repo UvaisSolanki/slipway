@@ -19,6 +19,7 @@ HTTPServer(('', 8080), H).serve_forever()
 """}
 
 
+@pytest.mark.disruptive  # adding an app reloads Caddy, so other tests must not run alongside
 def test_switch_drops_no_requests_and_slow_request_finishes_on_old_version():
     app = make_app("e", {"version.txt": "1"})
     live(queue(app))
@@ -37,6 +38,7 @@ def test_switch_drops_no_requests_and_slow_request_finishes_on_old_version():
     wait(lambda: len(running("e")) == 1, what="the old version to stop")
 
 
+@pytest.mark.disruptive
 @pytest.mark.parametrize("slug,files,reason", [("f", BROKEN, "exited"), ("g", UNHEALTHY, "did not answer")])
 def test_failed_version_never_touches_the_old_one(slug, files, reason):
     app = make_app(slug, {"version.txt": "1"})

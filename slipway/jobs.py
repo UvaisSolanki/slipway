@@ -4,7 +4,7 @@ import time
 
 import psycopg
 
-from . import config, db
+from . import config, crypto, db
 
 ACTIVE = "('building', 'checking')"
 
@@ -80,6 +80,10 @@ class Job:
         self.id, self.slug = row["id"], row["slug"]
         self.cancel = threading.Event()  # set when the lease is lost or the worker is stopping
         self.stopping = False
+        # Longest first, so a secret that contains a shorter one is hidden whole.
+        # Values under 4 characters are not hidden: replacing every "1" would wreck the log.
+        self._secrets = sorted({part for value in crypto.unseal(row["env"]).values()
+                                for part in value.splitlines() if len(part) >= 4}, key=len, reverse=True)
         self._done = threading.Event()
         self._logged = conn.execute(
             "select coalesce(sum(octet_length(line)), 0) as n from log_lines where deployment_id = %s", (self.id,)
@@ -126,10 +130,15 @@ class Job:
         if not self.conn.execute(f"select 1 from deployments where {self._OWNED} for update", self._owner).fetchone():
             raise LostLease(f"deployment {self.id}")
 
+    def redact(self, text: str) -> str:
+        for secret in self._secrets:
+            text = text.replace(secret, "[hidden]")
+        return text
+
     def log(self, line: str, stream: str = "system"):
         if self._logged > config.LOG_LIMIT_BYTES and stream != "system":
             return
-        line = line.replace("\x00", "")[:2000]
+        line = self.redact(line.replace("\x00", ""))[:2000]
         size = len(line.encode())
         if self._logged <= config.LOG_LIMIT_BYTES < self._logged + size:
             line, stream = "Log limit reached. Further output is not kept.", "system"
@@ -139,7 +148,7 @@ class Job:
 
     def fail(self, reason: str):
         self.log(f"Failed: {reason}")
-        self.update(status="failed", error=reason[:500], finished_at="now")
+        self.update(status="failed", error=self.redact(reason)[:500], finished_at="now")
 
     def release(self):
         """Hand the job back right away instead of making others wait for the lease to run out."""

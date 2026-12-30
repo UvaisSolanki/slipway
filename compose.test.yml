@@ -1,5 +1,8 @@
 # A second, separate instance for the tests. Use it through ./test.sh
 services:
+  api:
+    volumes: [./slipway:/srv/slipway:ro]
+
   worker:
     volumes: [./slipway:/srv/slipway:ro]
 
@@ -13,6 +16,9 @@ services:
       DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
       SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE}
       SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS}
+      SLIPWAY_WEBHOOK_SECRET: ${SLIPWAY_WEBHOOK_SECRET}
+      SLIPWAY_SEAL_PUBLIC_KEY: ${SLIPWAY_SEAL_PUBLIC_KEY}
+      SLIPWAY_SEAL_PRIVATE_KEY: ${SLIPWAY_SEAL_PRIVATE_KEY}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - repos:/repos

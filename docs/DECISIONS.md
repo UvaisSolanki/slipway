@@ -11,3 +11,8 @@
 - **"Finished its requests" is measured, not guessed**: no open connections from Caddy to the old container, up to 30 seconds.
 - **"Keep the last 3" counts the live image**, so there are up to two versions to roll back to.
 - **A retried job starts again from the top.** If the build had finished, its image is reused.
+- **App variables are sealed with a public key.** The API can encrypt but not decrypt; only the worker has the private key. Each deployment keeps its own sealed copy, so a rollback also restores the variables that version ran with.
+- **Webhook repeats are matched on delivery id and on body hash.** GitHub does not sign the id header, so the id alone would allow a replay.
+- **Visitors see builds and history, not variable names or an app's own output.** Known variable values of 4 characters or more are replaced in every log line.
+- **One admin password, no user table.** Sessions are stored hashed and last 7 days.
+- **Deleting an app only deletes its row.** The repair loop then removes whatever no longer belongs.

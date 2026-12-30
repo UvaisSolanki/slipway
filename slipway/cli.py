@@ -1,8 +1,15 @@
 """Commands, run inside the worker container: python -m slipway.cli --help"""
 import argparse
+import json
+import os
+import secrets
 import time
+import uuid
+from pathlib import Path
 
-from . import config, db, jobs, sample
+import httpx
+
+from . import config, crypto, db, jobs, sample
 
 
 def deploy(args):
@@ -28,12 +35,52 @@ def deploy(args):
         time.sleep(0.5)
 
 
+def secrets_for(password: str) -> dict[str, str]:
+    public, private = crypto.new_keypair()
+    return {
+        "POSTGRES_PASSWORD": secrets.token_hex(24),
+        "SLIPWAY_ADMIN_PASSWORD_HASH": crypto.hash_password(password),
+        "SLIPWAY_WEBHOOK_SECRET": secrets.token_hex(32),
+        "SLIPWAY_SEAL_PUBLIC_KEY": public,
+        "SLIPWAY_SEAL_PRIVATE_KEY": private,
+    }
+
+
+def init(args):
+    """Write a .env with fresh secrets. Never replaces one that exists."""
+    password = args.password or secrets.token_urlsafe(12)
+    lines = "".join(f"{k}={v}\n" for k, v in secrets_for(password).items())
+    if args.out == "-":
+        print(lines, end="")
+        return
+    try:
+        with open(Path(args.out) / ".env", "x", newline="\n") as f:
+            f.write(lines + "# Comma separated. Only these repos can ever be built.\n"
+                            "SLIPWAY_ALLOWED_REPOS=file:///repos/hello.git\n")
+    except FileExistsError:
+        raise SystemExit(".env already exists; nothing was changed")
+    print(f"Wrote .env\nDashboard password (shown once): {password}")
+
+
+def signed_push(repo: str, sha: str, message: str, secret: str, delivery: str | None = None, url="http://caddy") -> httpx.Response:
+    """What GitHub sends for a push, signed the same way."""
+    body = json.dumps({"ref": "refs/heads/main", "after": sha, "deleted": False,
+                       "repository": {"clone_url": repo}, "head_commit": {"id": sha, "message": message}}).encode()
+    return httpx.post(f"{url}/api/webhook", content=body, timeout=10, headers={
+        "Host": "slipway.localhost", "Content-Type": "application/json", "X-GitHub-Event": "push",
+        "X-GitHub-Delivery": delivery or str(uuid.uuid4()),
+        "X-Hub-Signature-256": crypto.sign(body, secret)})
+
+
 def push_sample(args):
     files = {"version.txt": args.version + "\n"}
     if args.broken:
         files["app.py"] = "raise SystemExit('this version is broken on purpose')\n"
     url, sha = sample.push(args.name, args.message or f"Release version {args.version}", files)
     print(url, sha)
+    if args.webhook:
+        r = signed_push(url, sha, args.message or f"Release version {args.version}", os.environ["SLIPWAY_WEBHOOK_SECRET"])
+        print(r.status_code, r.text)
 
 
 def main():
@@ -51,7 +98,12 @@ def main():
     p.add_argument("--version", default="1")
     p.add_argument("--message")
     p.add_argument("--broken", action="store_true", help="commit a version that crashes on start")
+    p.add_argument("--webhook", action="store_true", help="also send the signed request GitHub would send")
     p.set_defaults(func=push_sample)
+    p = sub.add_parser("init", help="create .env with fresh secrets")
+    p.add_argument("--out", default="/out", help="folder to write to, or - to print")
+    p.add_argument("--password")
+    p.set_defaults(func=init)
     args = parser.parse_args()
     args.func(args)
 

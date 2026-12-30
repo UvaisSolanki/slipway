@@ -3,7 +3,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from . import build, config, engine, router
+from . import build, config, crypto, engine, router
 from .jobs import Job
 from .router import container_name
 
@@ -51,7 +51,8 @@ def start_app(row: dict, replace: bool = False):
         engine.remove_app(name, grace=0)  # left by an attempt that died here
     router.attach(row["slug"])
     engine.run_app(name=name, image=row["image"], slug=row["slug"], deployment=row["id"],
-                   network=engine.network_name(row["slug"]), port=row["port"], env={})
+                   network=engine.network_name(row["slug"]), port=row["port"],
+                   env=crypto.unseal(row["env"]))
 
 
 def _check(job: Job):
@@ -88,8 +89,8 @@ def _switch(job: Job) -> dict | None:
             "update deployments set status = 'retired', finished_at = now()"
             " where app_id = %s and status = 'live' returning id", (job.row["app_id"],)).fetchone()
         job.update(status="live", live_at="now")
+        job.log("Live. Traffic now goes to this version")
         router.sync(job.conn)
-    job.log("Live. Traffic now goes to this version")
     return old
 
 

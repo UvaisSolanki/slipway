@@ -48,3 +48,16 @@ create table if not exists log_lines (
     at            timestamptz not null default now()
 );
 create index if not exists log_lines_by_deployment on log_lines (deployment_id, id);
+
+create table if not exists sessions (
+    token_hash text primary key,
+    expires_at timestamptz not null
+);
+
+-- Both columns are unique. The id header is not covered by the signature, so a captured request
+-- could be replayed under a new id; its body would still match.
+create table if not exists webhook_deliveries (
+    delivery_id text primary key,
+    body_hash   text not null unique,
+    at          timestamptz not null default now()
+);
