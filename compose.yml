@@ -1,0 +1,21 @@
+name: slipway
+
+x-labels: &labels
+  slipway.managed: "true"
+  slipway.instance: ${SLIPWAY_INSTANCE:-slipway}
+
+services:
+  worker:
+    build: {context: ., target: worker, labels: *labels}
+    image: ${SLIPWAY_INSTANCE:-slipway}-worker
+    labels: {<<: *labels, slipway.role: worker}
+    environment:
+      SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE:-slipway}
+      SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS:-file:///repos/hello.git}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - repos:/repos
+
+volumes:
+  repos:
+    labels: *labels

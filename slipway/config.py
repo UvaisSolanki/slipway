@@ -1,0 +1,24 @@
+"""Settings, all from the environment."""
+import os
+
+INSTANCE = os.environ.get("SLIPWAY_INSTANCE", "slipway")
+DATABASE_URL = os.environ.get("DATABASE_URL", "")
+ALLOWED_REPOS = [r.strip() for r in os.environ.get("SLIPWAY_ALLOWED_REPOS", "").split(",") if r.strip()]
+
+# Limits applied to every app container.
+APP_MEMORY = int(os.environ.get("SLIPWAY_APP_MEMORY_MB", "256")) * 1024 * 1024
+APP_CPUS = float(os.environ.get("SLIPWAY_APP_CPUS", "0.5"))
+APP_PIDS = int(os.environ.get("SLIPWAY_APP_PIDS", "128"))
+# Off by default: on a laptop, outbound access also means access to services on the host.
+APP_EGRESS = os.environ.get("SLIPWAY_APP_EGRESS", "0") == "1"
+
+BUILD_TIMEOUT = int(os.environ.get("SLIPWAY_BUILD_TIMEOUT", "900"))
+
+
+def normalise_repo(url: str) -> str:
+    return url.strip().removesuffix("/").removesuffix(".git").lower()
+
+
+def repo_allowed(url: str) -> bool:
+    """Exact match only. Prefix or wildcard matching is how allowlists leak."""
+    return normalise_repo(url) in {normalise_repo(r) for r in ALLOWED_REPOS}
