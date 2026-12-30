@@ -78,9 +78,11 @@ def push_sample(args):
         files["app.py"] = "raise SystemExit('this version is broken on purpose')\n"
     url, sha = sample.push(args.name, args.message or f"Release version {args.version}", files)
     print(url, sha)
-    if args.webhook:
-        r = signed_push(url, sha, args.message or f"Release version {args.version}", os.environ["SLIPWAY_WEBHOOK_SECRET"])
-        print(r.status_code, r.text)
+
+
+def webhook(args):
+    r = signed_push(args.repo, args.sha, args.message, os.environ["SLIPWAY_WEBHOOK_SECRET"])
+    print(r.status_code, r.text)
 
 
 def main():
@@ -98,8 +100,12 @@ def main():
     p.add_argument("--version", default="1")
     p.add_argument("--message")
     p.add_argument("--broken", action="store_true", help="commit a version that crashes on start")
-    p.add_argument("--webhook", action="store_true", help="also send the signed request GitHub would send")
     p.set_defaults(func=push_sample)
+    p = sub.add_parser("webhook", help="send the signed request GitHub sends for a push (run in the api container)")
+    p.add_argument("--repo", default="file:///repos/hello.git")
+    p.add_argument("--sha", required=True)
+    p.add_argument("--message", default="")
+    p.set_defaults(func=webhook)
     p = sub.add_parser("init", help="create .env with fresh secrets")
     p.add_argument("--out", default="/out", help="folder to write to, or - to print")
     p.add_argument("--password")

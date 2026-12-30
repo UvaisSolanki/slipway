@@ -3,7 +3,9 @@
 Everything created here is labelled, and nothing is stopped or deleted unless it
 carries this instance's labels. There is no prune call anywhere, on purpose.
 """
+import ipaddress
 import json
+import zlib
 
 import httpx
 
@@ -177,13 +179,27 @@ def ensure_network(slug: str) -> str:
     name = network_name(slug)
     r = _call("GET", f"/networks/{name}", ok=(404,))
     if r.status_code == 404:
-        _call("POST", "/networks/create", ok=(409,), json={
-            "Name": name, "Driver": "bridge", "Internal": not config.APP_EGRESS,
-            "Labels": labels("app-network", app=slug),
-        })
+        _create_network(name, slug)
     else:
         _require_ours(r.json().get("Labels"), "app-network", name)
     return name
+
+
+def _create_network(name: str, slug: str):
+    blocks = list(ipaddress.ip_network(config.APP_SUBNETS).subnets(new_prefix=28))
+    first = zlib.crc32(name.encode()) % len(blocks)
+    for i in range(len(blocks)):  # nearly always the first try; move along if something else has the block
+        try:
+            _call("POST", "/networks/create", ok=(409,), json={
+                "Name": name, "Driver": "bridge", "Internal": not config.APP_EGRESS,
+                "Labels": labels("app-network", app=slug),
+                "IPAM": {"Config": [{"Subnet": str(blocks[(first + i) % len(blocks)])}]},
+            })
+            return
+        except DockerError as e:
+            if "overlap" not in str(e).lower():
+                raise
+    raise DockerError(f"no free addresses left in {config.APP_SUBNETS}")
 
 
 def connect(network: str, cid: str):

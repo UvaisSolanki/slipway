@@ -16,6 +16,7 @@ services:
       DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
       SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE}
       SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS}
+      SLIPWAY_LEASE_SECONDS: ${SLIPWAY_LEASE_SECONDS:-15}
       SLIPWAY_WEBHOOK_SECRET: ${SLIPWAY_WEBHOOK_SECRET}
       SLIPWAY_SEAL_PUBLIC_KEY: ${SLIPWAY_SEAL_PUBLIC_KEY}
       SLIPWAY_SEAL_PRIVATE_KEY: ${SLIPWAY_SEAL_PRIVATE_KEY}
@@ -25,4 +26,6 @@ services:
       - caddy-admin:/run/caddy
       - ./slipway:/srv/slipway:ro
       - ./tests:/srv/tests:ro
+      - ./bench:/srv/bench:ro
+      - ./docs:/srv/docs
     networks: [core, edge]

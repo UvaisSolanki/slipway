@@ -12,6 +12,10 @@ APP_PIDS = int(os.environ.get("SLIPWAY_APP_PIDS", "128"))
 # Off by default: on a laptop, outbound access also means access to services on the host.
 APP_EGRESS = os.environ.get("SLIPWAY_APP_EGRESS", "0") == "1"
 
+# App networks get a small block each from this range. Docker's own pools only fit about 30 networks
+# for the whole machine, and other projects need those.
+APP_SUBNETS = os.environ.get("SLIPWAY_APP_SUBNETS", "10.213.0.0/16")
+
 BUILD_TIMEOUT = int(os.environ.get("SLIPWAY_BUILD_TIMEOUT", "900"))
 
 

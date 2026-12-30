@@ -63,3 +63,24 @@ def test_cleanup_leaves_everything_else_alone():
     wait(lambda: not [t for t in engine.list_image_tags() if "/l:" in t], what="the image to go")
     after = others()
     assert {k: after.get(k) for k in before} == before
+
+
+def test_networks_do_not_use_up_dockers_own_pools_and_skip_taken_blocks():
+    """Two networks forced to the same first choice still both get created."""
+    import ipaddress
+    import zlib
+    blocks = list(ipaddress.ip_network(config.APP_SUBNETS).subnets(new_prefix=28))
+    slug = "taken"
+    first = str(blocks[zlib.crc32(engine.network_name(slug).encode()) % len(blocks)])
+    for name in (slug, "squatter"):  # known apps, so the repair loop leaves these networks alone
+        sql("insert into apps (slug, repo_url) values (%s, 'none')", name)
+    engine._call("POST", "/networks/create", json={"Name": engine.network_name("squatter"), "Internal": True,
+                 "Labels": engine.labels("app-network", app="squatter"), "IPAM": {"Config": [{"Subnet": first}]}})
+    try:
+        engine._create_network(engine.network_name(slug), slug)
+        got = engine._call("GET", f"/networks/{engine.network_name(slug)}").json()["IPAM"]["Config"][0]["Subnet"]
+        assert got != first and ipaddress.ip_network(got).subnet_of(ipaddress.ip_network(config.APP_SUBNETS))
+    finally:
+        engine.remove_network(engine.network_name("squatter"))
+        engine.remove_network(engine.network_name(slug))
+        sql("delete from apps where slug in (%s, 'squatter')", slug)
