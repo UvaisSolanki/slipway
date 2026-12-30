@@ -55,9 +55,16 @@ def spread(values):
     return {"median": round(statistics.median(values), 2), "min": round(min(values), 2), "max": round(max(values), 2)}
 
 
+def latency(load):
+    ms = sorted(t * 1000 for t in load.times)
+    return {"p50": round(ms[len(ms) // 2], 1), "p99": round(ms[int(len(ms) * .99)], 1), "max": round(ms[-1], 1)}
+
+
 def deploys_under_traffic():
     app = make_app("a", {"version.txt": "0"})
     live(queue(app))
+    with Load("a") as quiet:
+        time.sleep(10)
     took = []
     with Load("a") as load:
         for v in range(1, DEPLOYS + 1):
@@ -65,10 +72,9 @@ def deploys_under_traffic():
             d = live(queue(app))
             took.append((d["live_at"] - d["created_at"]).total_seconds())
         time.sleep(3)
-    ms = sorted(t * 1000 for t in load.times)
-    return {"deploys": DEPLOYS, "requests": len(ms), "requests_per_second": round(len(ms) / load.seconds),
+    return {"deploys": DEPLOYS, "requests": len(load.times), "requests_per_second": round(len(load.times) / load.seconds),
             "failed": len(load.failed), "failures": sorted(set(load.failed)), "deploy_seconds": spread(took),
-            "latency_ms": {"p50": round(ms[len(ms) // 2], 1), "p99": round(ms[int(len(ms) * .99)], 1), "max": round(ms[-1], 1)}}
+            "latency_ms": latency(load), "latency_ms_without_deploys": latency(quiet)}
 
 
 def recovery():

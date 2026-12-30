@@ -16,3 +16,5 @@
 - **Visitors see builds and history, not variable names or an app's own output.** Known variable values of 4 characters or more are replaced in every log line.
 - **One admin password, no user table.** Sessions are stored hashed and last 7 days.
 - **Deleting an app only deletes its row.** The repair loop then removes whatever no longer belongs.
+- **App networks get `/28` blocks from `10.213.0.0/16`.** Docker's default pools fit about 30 networks for the whole machine, and other projects need them.
+- **The lease is 15 seconds.** Shorter recovers faster but risks taking a job from a worker that is only slow.

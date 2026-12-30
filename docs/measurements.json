@@ -1,0 +1,48 @@
+{
+  "measured_on": "2026-12-30",
+  "deploys_under_traffic": {
+    "deploys": 20,
+    "requests": 27873,
+    "requests_per_second": 368,
+    "failed": 0,
+    "failures": [],
+    "deploy_seconds": {
+      "median": 3.32,
+      "min": 2.39,
+      "max": 3.78
+    },
+    "latency_ms": {
+      "p50": 5.2,
+      "p99": 50.4,
+      "max": 75.6
+    },
+    "latency_ms_without_deploys": {
+      "p50": 3.2,
+      "p99": 29.6,
+      "max": 47.4
+    }
+  },
+  "recovery": {
+    "runs": 3,
+    "lease_seconds": 15.0,
+    "build_seconds": 8,
+    "kill_to_picked_up": {
+      "median": 14.36,
+      "min": 13.82,
+      "max": 14.87
+    },
+    "kill_to_live": {
+      "median": 26.5,
+      "min": 26.11,
+      "max": 26.9
+    }
+  },
+  "rollback": {
+    "runs": 10,
+    "request_to_old_version_answering": {
+      "median": 2.27,
+      "min": 2.11,
+      "max": 2.55
+    }
+  }
+}

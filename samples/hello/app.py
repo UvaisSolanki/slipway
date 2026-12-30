@@ -34,6 +34,8 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+# Python's default of 5 waiting connections overflows under load, and each overflow costs a client 1s.
+ThreadingHTTPServer.request_queue_size = 128
 server = ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", "8080"))), Handler)
 server.daemon_threads = False  # let in-flight requests finish after SIGTERM
 signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=server.shutdown).start())

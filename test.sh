@@ -12,6 +12,7 @@ run() {
     [ "$1" = measure ] || export SLIPWAY_LEASE_SECONDS=4 SLIPWAY_HEALTH_TIMEOUT=8 SLIPWAY_RECONCILE_SECONDS=2 SLIPWAY_LOG_LIMIT_BYTES=100000
     export SLIPWAY_HTTP_PORT=$PORT
     dc="docker compose --env-file tests/test.env -p $SLIPWAY_INSTANCE -f compose.yml -f compose.test.yml"
+    $dc build -q >/dev/null 2>&1 || return 1  # every instance has its own image names, so none may go stale
     $dc up -d --wait --quiet-pull --scale worker=$WORKERS db caddy api worker >/dev/null 2>&1 || $dc logs --tail 30
     if [ "$1" = measure ]; then $dc run --rm -T tests python -m bench.measure
     else $dc run --rm -T tests python -m pytest -q -p no:cacheprovider "$@" 2>&1; fi
@@ -28,8 +29,7 @@ docker build -q -t slipway-test-setup --target base . >/dev/null || exit 1
 for line in $(docker run --rm slipway-test-setup python -m slipway.cli init --out - --password test-password); do
     export "${line?}"  # throwaway secrets, new on every run
 done
-SLIPWAY_INSTANCE=slipway-test docker compose --env-file tests/test.env -f compose.yml build -q || exit 1
-if [ "${1:-}" = measure ]; then WORKERS=5; PORT=8093; run bench measure; exit; fi
+if [ "${1:-}" = measure ]; then WORKERS=6; PORT=8093; run bench measure; exit; fi
 if [ $# -gt 0 ]; then WORKERS=4; PORT=8091; run test "$@"; exit; fi
 
 # Tests that restart parts of the platform get an instance to themselves.
