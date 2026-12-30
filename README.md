@@ -118,4 +118,5 @@ The first runs also had no failed requests, but 1% of them took a full second. T
 - Apps have no persistent storage. Files written to `/tmp` are lost on every deploy.
 - Anyone with access to Docker on the machine can read an app's variables with `docker inspect`.
 - Values shorter than 4 characters are not hidden in logs.
+- GitHub can deliver webhooks out of order. An older push that arrives late can replace a newer one.
 - The webhook has been tested with requests signed the way GitHub signs them, not with GitHub itself.

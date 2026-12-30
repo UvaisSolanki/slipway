@@ -112,9 +112,12 @@ def trim_images(conn, app_id: int):
     with conn.transaction():
         conn.execute("select 1 from apps where id = %s for update", (app_id,))  # no rollback can be queued meanwhile
         extra = [r["image"] for r in conn.execute(
-            "select image from deployments where app_id = %s and image is not null"
-            " and (live_at is not null or status = 'queued') group by image order by max(id) desc offset %s",
-            (app_id, config.KEEP_IMAGES))]
+            "select image from (select image from deployments where app_id = %s and image is not null"
+            " and live_at is not null group by image order by max(id) desc offset %s) older"
+            # A rollback that is waiting or running needs its image, however old it is.
+            " where image not in (select image from deployments where app_id = %s and image is not null"
+            " and status in ('queued', 'building', 'checking'))",
+            (app_id, config.KEEP_IMAGES, app_id))]
         conn.execute("update deployments set image = null where app_id = %s and image = any(%s)", (app_id, extra))
     for image in extra:
         engine.remove_image(image)
