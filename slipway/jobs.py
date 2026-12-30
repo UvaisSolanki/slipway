@@ -31,6 +31,19 @@ def enqueue(conn, app_id: int, *, kind="deploy", trigger="button", sha=None, mes
         ).fetchone()["id"]
 
 
+def rollback(conn, app_id: int, target_id: int) -> int:
+    """Queue a switch to an earlier version, with the image and variables it ran with."""
+    with conn.transaction():
+        conn.execute("select 1 from apps where id = %s for update", (app_id,))
+        t = conn.execute(
+            "select * from deployments where id = %s and app_id = %s and status = 'retired' and image is not null",
+            (target_id, app_id)).fetchone()
+        if t is None:
+            raise LookupError("that version is not kept any more")
+        return enqueue(conn, app_id, kind="rollback", trigger="rollback", sha=t["commit_sha"],
+                       message=t["commit_message"], image=t["image"], source_id=t["id"], env=t["env"])
+
+
 def claim(conn, worker_id: str) -> "Job | None":
     """Take the next job: first any whose worker stopped renewing, then the oldest waiting one."""
     conn.execute(

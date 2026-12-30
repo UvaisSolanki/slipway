@@ -27,3 +27,9 @@ def repo_allowed(url: str) -> bool:
 LEASE_SECONDS = float(os.environ.get("SLIPWAY_LEASE_SECONDS", "15"))
 MAX_ATTEMPTS = 3
 LOG_LIMIT_BYTES = int(os.environ.get("SLIPWAY_LOG_LIMIT_BYTES", str(1024 * 1024)))
+
+HEALTH_TIMEOUT = float(os.environ.get("SLIPWAY_HEALTH_TIMEOUT", "60"))
+DRAIN_SECONDS = int(os.environ.get("SLIPWAY_DRAIN_SECONDS", "30"))
+RECONCILE_SECONDS = float(os.environ.get("SLIPWAY_RECONCILE_SECONDS", "10"))
+KEEP_IMAGES = 3  # including the live one
+KEEP_DEPLOYMENTS = 50

@@ -1,5 +1,7 @@
-import json
+import threading
 import time
+
+import httpx
 
 from slipway import config, db, engine, jobs, sample
 
@@ -82,3 +84,39 @@ def slow_build(seconds=8):
     """A Dockerfile whose build takes a while. The token keeps Docker's cache from skipping it."""
     return {"Dockerfile": f"FROM python:3.13-alpine\nWORKDIR /app\nRUN echo {time.time()} && sleep {seconds}\n"
                           "COPY app.py version.txt ./\nUSER 10001\nCMD [\"python\", \"-u\", \"app.py\"]\n"}
+
+
+def get(slug, path="/", **kw) -> httpx.Response:
+    return httpx.get(f"http://caddy{path}", headers={"Host": f"{slug}.localhost"}, timeout=30, **kw)
+
+
+class Traffic:
+    """Constant requests in the background. `bad` holds anything that was not a 200."""
+
+    def __init__(self, slug, threads=4):
+        self.slug, self.ok, self.bad, self.versions = slug, 0, [], []
+        self._stop = threading.Event()
+        self._threads = [threading.Thread(target=self._loop) for _ in range(threads)]
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                r = get(self.slug)
+                if r.status_code == 200:
+                    self.ok += 1
+                    self.versions.append(r.text.split()[-1])
+                else:
+                    self.bad.append(r.status_code)
+            except httpx.HTTPError as e:
+                self.bad.append(repr(e))
+            time.sleep(0.01)
+
+    def __enter__(self):
+        for t in self._threads:
+            t.start()
+        return self
+
+    def __exit__(self, *_):
+        self._stop.set()
+        for t in self._threads:
+            t.join()

@@ -19,6 +19,20 @@ services:
       interval: 2s
       retries: 30
 
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    labels: {<<: *labels, slipway.role: proxy}
+    # --resume keeps the last routes, so apps stay reachable even if Caddy restarts with no worker around.
+    command: caddy run --resume --config /etc/caddy/base.json
+    ports: ["127.0.0.1:${SLIPWAY_HTTP_PORT:-80}:80"]
+    volumes:
+      - ./caddy/base.json:/etc/caddy/base.json:ro
+      - caddy-config:/config
+      - caddy-data:/data
+      - caddy-admin:/run/caddy
+    networks: [edge]
+
   worker:
     build: {context: ., target: worker, labels: *labels}
     image: ${SLIPWAY_INSTANCE:-slipway}-worker
@@ -27,21 +41,29 @@ services:
     deploy: {replicas: 2}
     depends_on:
       db: {condition: service_healthy}
+      caddy: {condition: service_started}
     environment:
       DATABASE_URL: postgresql://slipway:${POSTGRES_PASSWORD}@db/slipway
       SLIPWAY_INSTANCE: ${SLIPWAY_INSTANCE:-slipway}
       SLIPWAY_ALLOWED_REPOS: ${SLIPWAY_ALLOWED_REPOS:-file:///repos/hello.git}
       SLIPWAY_APP_EGRESS: ${SLIPWAY_APP_EGRESS:-0}
       SLIPWAY_LEASE_SECONDS: ${SLIPWAY_LEASE_SECONDS:-15}
+      SLIPWAY_HEALTH_TIMEOUT: ${SLIPWAY_HEALTH_TIMEOUT:-60}
+      SLIPWAY_RECONCILE_SECONDS: ${SLIPWAY_RECONCILE_SECONDS:-10}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - repos:/repos
+      - caddy-admin:/run/caddy
     networks: [core, outbound]
 
 networks:
   core: {internal: true, labels: *labels}   # the database; no route in or out
+  edge: {labels: *labels}                   # Caddy and the API
   outbound: {labels: *labels}               # lets the worker fetch repos
 
 volumes:
   db: {labels: *labels}
   repos: {labels: *labels}
+  caddy-config: {labels: *labels}
+  caddy-data: {labels: *labels}
+  caddy-admin: {labels: *labels}   # Caddy's admin socket, shared with the worker only

@@ -16,6 +16,7 @@ services:
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - repos:/repos
+      - caddy-admin:/run/caddy
       - ./slipway:/srv/slipway:ro
       - ./tests:/srv/tests:ro
-    networks: [core]
+    networks: [core, edge]
